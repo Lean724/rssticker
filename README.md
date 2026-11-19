@@ -4,7 +4,7 @@
 [![Lint & Test](https://github.com/Lean724/rssticker/actions/workflows/lint.yml/badge.svg)](https://github.com/Lean724/rssticker/actions/workflows/lint.yml)
 [![GitHub release](https://img.shields.io/github/v/release/Lean724/rssticker)](https://github.com/Lean724/rssticker/releases)
 
-Integración nativa de Home Assistant para mostrar uno o más *News Tickers* alimentados por fuentes **RSS 2.0, Atom o RDF**, con una Lovelace Card a medida. No depende de Docker, Node.js ni servicios externos: toda la lógica corre dentro de Home Assistant.
+Integración de **Home Assistant RSS feeds** para mostrar uno o más *News Tickers* alimentados por fuentes **RSS 2.0, Atom o RDF**, junto con una **Lovelace RSS ticker card** personalizada para dashboards. No depende de Docker, Node.js ni servicios externos: toda la lógica corre dentro de Home Assistant.
 
 ## Características
 
