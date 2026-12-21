@@ -1,401 +1,171 @@
+function t(t,e,i,o){var n,s=arguments.length,r=s<3?e:null===o?o=Object.getOwnPropertyDescriptor(e,i):o;if("object"==typeof Reflect&&"function"==typeof Reflect.decorate)r=Reflect.decorate(t,e,i,o);else for(var a=t.length-1;a>=0;a--)(n=t[a])&&(r=(s<3?n(r):s>3?n(e,i,r):n(e,i))||r);return s>3&&r&&Object.defineProperty(e,i,r),r}"function"==typeof SuppressedError&&SuppressedError;
 /**
- * RSS Ticker Card
- * Custom Lovelace card para la integración RSS Ticker de Home Assistant.
- *
- * Responsabilidad exclusiva: renderizar el/los ticker(s) y aplicar la
- * configuración visual (velocidad, tipografía, colores, MultiTicker, etc.).
- * Toda la descarga, parseo, filtrado, deduplicación y caché de los feeds
- * ocurre del lado de la integración (custom_components/rssticker).
- *
- * Implementada como HTMLElement estándar (sin depender de clases internas
- * de Home Assistant) para máxima compatibilidad entre versiones.
+ * @license
+ * Copyright 2019 Google LLC
+ * SPDX-License-Identifier: BSD-3-Clause
  */
-
-class RssTickerCard extends HTMLElement {
-  static getStubConfig() {
-    return {
-      type: "custom:rssticker-card",
-      ticker: "",
-      mode: "single",
-      speed: 40,
-      direction: "left",
-      pause_on_hover: true,
-      content: "title_description",
-      show_date: false,
-      show_time: false,
-      show_source: true,
-      show_category: false,
-      show_description: false,
-      open_links: true,
-      separator: "  •  ",
-      height: 40,
-      font_size: 16,
-      font_weight: "normal",
-      color: "",
-      background: "",
-      padding: 8,
-      rotate_seconds: 8,
-    };
-  }
-
-  setConfig(config) {
-    if (!config) {
-      throw new Error("Falta la configuración de la tarjeta");
-    }
-    if (!config.ticker && !(config.tickers && config.tickers.length)) {
-      throw new Error(
-        "Debés especificar 'ticker' (entidad o nombre de ticker) o 'tickers' (lista) en la configuración"
-      );
-    }
-
-    this._config = {
-      mode: "single",
-      speed: 40,
-      direction: "left",
-      pause_on_hover: true,
-      content: "title_description",
-      show_title: true,
-      show_date: false,
-      show_time: false,
-      show_source: true,
-      show_category: false,
-      show_description: false,
-      open_links: true,
-      separator: "  •  ",
-      height: 40,
-      font_size: 16,
-      font_weight: "normal",
-      width: "100%",
-      color: "",
-      background: "",
-      padding: 8,
-      max_length: 0,
-      rotate_seconds: 8,
-      ...config,
-    };
-
-    this._currentIndex = 0;
-    this._lastRenderedSignature = null;
-
-    if (!this._hasRenderedShell) {
-      this._buildShell();
-    }
-    this._applyStaticStyles();
-    this._restartRotationTimer();
-  }
-
-  set hass(hass) {
-    this._hass = hass;
-    this._update();
-  }
-
-  get hass() {
-    return this._hass;
-  }
-
-  getCardSize() {
-    return 1;
-  }
-
-  connectedCallback() {
-    this._restartRotationTimer();
-  }
-
-  disconnectedCallback() {
-    if (this._rotationTimer) {
-      clearInterval(this._rotationTimer);
-      this._rotationTimer = null;
-    }
-  }
-
-  _restartRotationTimer() {
-    if (this._rotationTimer) {
-      clearInterval(this._rotationTimer);
-      this._rotationTimer = null;
-    }
-    if (this._config && this._config.mode === "multi") {
-      this._rotationTimer = setInterval(() => {
-        const total = this._tickerRefs().length;
-        if (total > 0) {
-          this._currentIndex = (this._currentIndex + 1) % total;
-          this._update(true);
-        }
-      }, (this._config.rotate_seconds || 8) * 1000);
-    }
-  }
-
-  _buildShell() {
-    const root = this.attachShadow ? this.attachShadow({ mode: "open" }) : this;
-    root.innerHTML = `
-      <style>
-        ha-card, .rssticker-card {
-          overflow: hidden;
-        }
-        .rssticker-empty {
-          display: block;
-          padding: 12px;
-          color: var(--secondary-text-color);
-          font-style: italic;
-        }
-        .rssticker-fixed-title {
-          white-space: nowrap;
-        }
-        .rssticker-viewport {
-          box-sizing: border-box;
-        }
-        .rssticker-track {
-          display: inline-flex;
-          white-space: nowrap;
-          gap: 3em;
-          animation-name: rssticker-scroll;
-          animation-timing-function: linear;
-          animation-iteration-count: infinite;
-        }
-        .rssticker-track.reverse {
-          animation-direction: reverse;
-        }
-        .pause-on-hover:hover .rssticker-track {
-          animation-play-state: paused;
-        }
-        .rssticker-item-link {
-          color: inherit;
-          text-decoration: none;
-        }
-        .rssticker-item-link:hover {
-          text-decoration: underline;
-        }
-        .rssticker-sep {
-          opacity: 0.7;
-        }
-        @keyframes rssticker-scroll {
-          from { transform: translateX(0); }
-          to { transform: translateX(-50%); }
-        }
-      </style>
-      <ha-card class="rssticker-card">
-        <div class="rssticker-fixed-title" part="title"></div>
-        <div class="rssticker-viewport">
-          <div class="rssticker-track">
-            <span class="rssticker-content"></span>
-            <span class="rssticker-content" aria-hidden="true"></span>
+const e=globalThis,i=e.ShadowRoot&&(void 0===e.ShadyCSS||e.ShadyCSS.nativeShadow)&&"adoptedStyleSheets"in Document.prototype&&"replace"in CSSStyleSheet.prototype,o=Symbol(),n=new WeakMap;let s=class{constructor(t,e,i){if(this._$cssResult$=!0,i!==o)throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");this.cssText=t,this.t=e}get styleSheet(){let t=this.o;const e=this.t;if(i&&void 0===t){const i=void 0!==e&&1===e.length;i&&(t=n.get(e)),void 0===t&&((this.o=t=new CSSStyleSheet).replaceSync(this.cssText),i&&n.set(e,t))}return t}toString(){return this.cssText}};const r=(t,...e)=>{const i=1===t.length?t[0]:e.reduce((e,i,o)=>e+(t=>{if(!0===t._$cssResult$)return t.cssText;if("number"==typeof t)return t;throw Error("Value passed to 'css' function must be a 'css' function result: "+t+". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.")})(i)+t[o+1],t[0]);return new s(i,t,o)},a=i?t=>t:t=>t instanceof CSSStyleSheet?(t=>{let e="";for(const i of t.cssRules)e+=i.cssText;return(t=>new s("string"==typeof t?t:t+"",void 0,o))(e)})(t):t,{is:c,defineProperty:l,getOwnPropertyDescriptor:d,getOwnPropertyNames:h,getOwnPropertySymbols:_,getPrototypeOf:p}=Object,u=globalThis,g=u.trustedTypes,m=g?g.emptyScript:"",f=u.reactiveElementPolyfillSupport,k=(t,e)=>t,$={toAttribute(t,e){switch(e){case Boolean:t=t?m:null;break;case Object:case Array:t=null==t?t:JSON.stringify(t)}return t},fromAttribute(t,e){let i=t;switch(e){case Boolean:i=null!==t;break;case Number:i=null===t?null:Number(t);break;case Object:case Array:try{i=JSON.parse(t)}catch(t){i=null}}return i}},w=(t,e)=>!c(t,e),v={attribute:!0,type:String,converter:$,reflect:!1,useDefault:!1,hasChanged:w};
+/**
+ * @license
+ * Copyright 2017 Google LLC
+ * SPDX-License-Identifier: BSD-3-Clause
+ */Symbol.metadata??=Symbol("metadata"),u.litPropertyMetadata??=new WeakMap;let b=class extends HTMLElement{static addInitializer(t){this._$Ei(),(this.l??=[]).push(t)}static get observedAttributes(){return this.finalize(),this._$Eh&&[...this._$Eh.keys()]}static createProperty(t,e=v){if(e.state&&(e.attribute=!1),this._$Ei(),this.prototype.hasOwnProperty(t)&&((e=Object.create(e)).wrapped=!0),this.elementProperties.set(t,e),!e.noAccessor){const i=Symbol(),o=this.getPropertyDescriptor(t,i,e);void 0!==o&&l(this.prototype,t,o)}}static getPropertyDescriptor(t,e,i){const{get:o,set:n}=d(this.prototype,t)??{get(){return this[e]},set(t){this[e]=t}};return{get:o,set(e){const s=o?.call(this);n?.call(this,e),this.requestUpdate(t,s,i)},configurable:!0,enumerable:!0}}static getPropertyOptions(t){return this.elementProperties.get(t)??v}static _$Ei(){if(this.hasOwnProperty(k("elementProperties")))return;const t=p(this);t.finalize(),void 0!==t.l&&(this.l=[...t.l]),this.elementProperties=new Map(t.elementProperties)}static finalize(){if(this.hasOwnProperty(k("finalized")))return;if(this.finalized=!0,this._$Ei(),this.hasOwnProperty(k("properties"))){const t=this.properties,e=[...h(t),..._(t)];for(const i of e)this.createProperty(i,t[i])}const t=this[Symbol.metadata];if(null!==t){const e=litPropertyMetadata.get(t);if(void 0!==e)for(const[t,i]of e)this.elementProperties.set(t,i)}this._$Eh=new Map;for(const[t,e]of this.elementProperties){const i=this._$Eu(t,e);void 0!==i&&this._$Eh.set(i,t)}this.elementStyles=this.finalizeStyles(this.styles)}static finalizeStyles(t){const e=[];if(Array.isArray(t)){const i=new Set(t.flat(1/0).reverse());for(const t of i)e.unshift(a(t))}else void 0!==t&&e.push(a(t));return e}static _$Eu(t,e){const i=e.attribute;return!1===i?void 0:"string"==typeof i?i:"string"==typeof t?t.toLowerCase():void 0}constructor(){super(),this._$Ep=void 0,this.isUpdatePending=!1,this.hasUpdated=!1,this._$Em=null,this._$Ev()}_$Ev(){this._$ES=new Promise(t=>this.enableUpdating=t),this._$AL=new Map,this._$E_(),this.requestUpdate(),this.constructor.l?.forEach(t=>t(this))}addController(t){(this._$EO??=new Set).add(t),void 0!==this.renderRoot&&this.isConnected&&t.hostConnected?.()}removeController(t){this._$EO?.delete(t)}_$E_(){const t=new Map,e=this.constructor.elementProperties;for(const i of e.keys())this.hasOwnProperty(i)&&(t.set(i,this[i]),delete this[i]);t.size>0&&(this._$Ep=t)}createRenderRoot(){const t=this.shadowRoot??this.attachShadow(this.constructor.shadowRootOptions);return((t,o)=>{if(i)t.adoptedStyleSheets=o.map(t=>t instanceof CSSStyleSheet?t:t.styleSheet);else for(const i of o){const o=document.createElement("style"),n=e.litNonce;void 0!==n&&o.setAttribute("nonce",n),o.textContent=i.cssText,t.appendChild(o)}})(t,this.constructor.elementStyles),t}connectedCallback(){this.renderRoot??=this.createRenderRoot(),this.enableUpdating(!0),this._$EO?.forEach(t=>t.hostConnected?.())}enableUpdating(t){}disconnectedCallback(){this._$EO?.forEach(t=>t.hostDisconnected?.())}attributeChangedCallback(t,e,i){this._$AK(t,i)}_$ET(t,e){const i=this.constructor.elementProperties.get(t),o=this.constructor._$Eu(t,i);if(void 0!==o&&!0===i.reflect){const n=(void 0!==i.converter?.toAttribute?i.converter:$).toAttribute(e,i.type);this._$Em=t,null==n?this.removeAttribute(o):this.setAttribute(o,n),this._$Em=null}}_$AK(t,e){const i=this.constructor,o=i._$Eh.get(t);if(void 0!==o&&this._$Em!==o){const t=i.getPropertyOptions(o),n="function"==typeof t.converter?{fromAttribute:t.converter}:void 0!==t.converter?.fromAttribute?t.converter:$;this._$Em=o;const s=n.fromAttribute(e,t.type);this[o]=s??this._$Ej?.get(o)??s,this._$Em=null}}requestUpdate(t,e,i,o=!1,n){if(void 0!==t){const s=this.constructor;if(!1===o&&(n=this[t]),i??=s.getPropertyOptions(t),!((i.hasChanged??w)(n,e)||i.useDefault&&i.reflect&&n===this._$Ej?.get(t)&&!this.hasAttribute(s._$Eu(t,i))))return;this.C(t,e,i)}!1===this.isUpdatePending&&(this._$ES=this._$EP())}C(t,e,{useDefault:i,reflect:o,wrapped:n},s){i&&!(this._$Ej??=new Map).has(t)&&(this._$Ej.set(t,s??e??this[t]),!0!==n||void 0!==s)||(this._$AL.has(t)||(this.hasUpdated||i||(e=void 0),this._$AL.set(t,e)),!0===o&&this._$Em!==t&&(this._$Eq??=new Set).add(t))}async _$EP(){this.isUpdatePending=!0;try{await this._$ES}catch(t){Promise.reject(t)}const t=this.scheduleUpdate();return null!=t&&await t,!this.isUpdatePending}scheduleUpdate(){return this.performUpdate()}performUpdate(){if(!this.isUpdatePending)return;if(!this.hasUpdated){if(this.renderRoot??=this.createRenderRoot(),this._$Ep){for(const[t,e]of this._$Ep)this[t]=e;this._$Ep=void 0}const t=this.constructor.elementProperties;if(t.size>0)for(const[e,i]of t){const{wrapped:t}=i,o=this[e];!0!==t||this._$AL.has(e)||void 0===o||this.C(e,void 0,i,o)}}let t=!1;const e=this._$AL;try{t=this.shouldUpdate(e),t?(this.willUpdate(e),this._$EO?.forEach(t=>t.hostUpdate?.()),this.update(e)):this._$EM()}catch(e){throw t=!1,this._$EM(),e}t&&this._$AE(e)}willUpdate(t){}_$AE(t){this._$EO?.forEach(t=>t.hostUpdated?.()),this.hasUpdated||(this.hasUpdated=!0,this.firstUpdated(t)),this.updated(t)}_$EM(){this._$AL=new Map,this.isUpdatePending=!1}get updateComplete(){return this.getUpdateComplete()}getUpdateComplete(){return this._$ES}shouldUpdate(t){return!0}update(t){this._$Eq&&=this._$Eq.forEach(t=>this._$ET(t,this[t])),this._$EM()}updated(t){}firstUpdated(t){}};b.elementStyles=[],b.shadowRootOptions={mode:"open"},b[k("elementProperties")]=new Map,b[k("finalized")]=new Map,f?.({ReactiveElement:b}),(u.reactiveElementVersions??=[]).push("2.1.2");
+/**
+ * @license
+ * Copyright 2017 Google LLC
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+const y=globalThis,A=t=>t,x=y.trustedTypes,T=x?x.createPolicy("lit-html",{createHTML:t=>t}):void 0,E="$lit$",S=`lit$${Math.random().toFixed(9).slice(2)}$`,C="?"+S,M=`<${C}>`,P=document,z=()=>P.createComment(""),H=t=>null===t||"object"!=typeof t&&"function"!=typeof t,O=Array.isArray,R="[ \t\n\f\r]",U=/<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g,j=/-->/g,I=/>/g,D=RegExp(`>|${R}(?:([^\\s"'>=/]+)(${R}*=${R}*(?:[^ \t\n\f\r"'\`<>=]|("|')|))|$)`,"g"),N=/'/g,L=/"/g,B=/^(?:script|style|textarea|title)$/i,W=(t=>(e,...i)=>({_$litType$:t,strings:e,values:i}))(1),q=Symbol.for("lit-noChange"),V=Symbol.for("lit-nothing"),K=new WeakMap,G=P.createTreeWalker(P,129);function X(t,e){if(!O(t)||!t.hasOwnProperty("raw"))throw Error("invalid template strings array");return void 0!==T?T.createHTML(e):e}const Y=(t,e)=>{const i=t.length-1,o=[];let n,s=2===e?"<svg>":3===e?"<math>":"",r=U;for(let e=0;e<i;e++){const i=t[e];let a,c,l=-1,d=0;for(;d<i.length&&(r.lastIndex=d,c=r.exec(i),null!==c);)d=r.lastIndex,r===U?"!--"===c[1]?r=j:void 0!==c[1]?r=I:void 0!==c[2]?(B.test(c[2])&&(n=RegExp("</"+c[2],"g")),r=D):void 0!==c[3]&&(r=D):r===D?">"===c[0]?(r=n??U,l=-1):void 0===c[1]?l=-2:(l=r.lastIndex-c[2].length,a=c[1],r=void 0===c[3]?D:'"'===c[3]?L:N):r===L||r===N?r=D:r===j||r===I?r=U:(r=D,n=void 0);const h=r===D&&t[e+1].startsWith("/>")?" ":"";s+=r===U?i+M:l>=0?(o.push(a),i.slice(0,l)+E+i.slice(l)+S+h):i+S+(-2===l?e:h)}return[X(t,s+(t[i]||"<?>")+(2===e?"</svg>":3===e?"</math>":"")),o]};class F{constructor({strings:t,_$litType$:e},i){let o;this.parts=[];let n=0,s=0;const r=t.length-1,a=this.parts,[c,l]=Y(t,e);if(this.el=F.createElement(c,i),G.currentNode=this.el.content,2===e||3===e){const t=this.el.content.firstChild;t.replaceWith(...t.childNodes)}for(;null!==(o=G.nextNode())&&a.length<r;){if(1===o.nodeType){if(o.hasAttributes())for(const t of o.getAttributeNames())if(t.endsWith(E)){const e=l[s++],i=o.getAttribute(t).split(S),r=/([.?@])?(.*)/.exec(e);a.push({type:1,index:n,name:r[2],strings:i,ctor:"."===r[1]?et:"?"===r[1]?it:"@"===r[1]?ot:tt}),o.removeAttribute(t)}else t.startsWith(S)&&(a.push({type:6,index:n}),o.removeAttribute(t));if(B.test(o.tagName)){const t=o.textContent.split(S),e=t.length-1;if(e>0){o.textContent=x?x.emptyScript:"";for(let i=0;i<e;i++)o.append(t[i],z()),G.nextNode(),a.push({type:2,index:++n});o.append(t[e],z())}}}else if(8===o.nodeType)if(o.data===C)a.push({type:2,index:n});else{let t=-1;for(;-1!==(t=o.data.indexOf(S,t+1));)a.push({type:7,index:n}),t+=S.length-1}n++}}static createElement(t,e){const i=P.createElement("template");return i.innerHTML=t,i}}function J(t,e,i=t,o){if(e===q)return e;let n=void 0!==o?i._$Co?.[o]:i._$Cl;const s=H(e)?void 0:e._$litDirective$;return n?.constructor!==s&&(n?._$AO?.(!1),void 0===s?n=void 0:(n=new s(t),n._$AT(t,i,o)),void 0!==o?(i._$Co??=[])[o]=n:i._$Cl=n),void 0!==n&&(e=J(t,n._$AS(t,e.values),n,o)),e}class Z{constructor(t,e){this._$AV=[],this._$AN=void 0,this._$AD=t,this._$AM=e}get parentNode(){return this._$AM.parentNode}get _$AU(){return this._$AM._$AU}u(t){const{el:{content:e},parts:i}=this._$AD,o=(t?.creationScope??P).importNode(e,!0);G.currentNode=o;let n=G.nextNode(),s=0,r=0,a=i[0];for(;void 0!==a;){if(s===a.index){let e;2===a.type?e=new Q(n,n.nextSibling,this,t):1===a.type?e=new a.ctor(n,a.name,a.strings,this,t):6===a.type&&(e=new nt(n,this,t)),this._$AV.push(e),a=i[++r]}s!==a?.index&&(n=G.nextNode(),s++)}return G.currentNode=P,o}p(t){let e=0;for(const i of this._$AV)void 0!==i&&(void 0!==i.strings?(i._$AI(t,i,e),e+=i.strings.length-2):i._$AI(t[e])),e++}}class Q{get _$AU(){return this._$AM?._$AU??this._$Cv}constructor(t,e,i,o){this.type=2,this._$AH=V,this._$AN=void 0,this._$AA=t,this._$AB=e,this._$AM=i,this.options=o,this._$Cv=o?.isConnected??!0}get parentNode(){let t=this._$AA.parentNode;const e=this._$AM;return void 0!==e&&11===t?.nodeType&&(t=e.parentNode),t}get startNode(){return this._$AA}get endNode(){return this._$AB}_$AI(t,e=this){t=J(this,t,e),H(t)?t===V||null==t||""===t?(this._$AH!==V&&this._$AR(),this._$AH=V):t!==this._$AH&&t!==q&&this._(t):void 0!==t._$litType$?this.$(t):void 0!==t.nodeType?this.T(t):(t=>O(t)||"function"==typeof t?.[Symbol.iterator])(t)?this.k(t):this._(t)}O(t){return this._$AA.parentNode.insertBefore(t,this._$AB)}T(t){this._$AH!==t&&(this._$AR(),this._$AH=this.O(t))}_(t){this._$AH!==V&&H(this._$AH)?this._$AA.nextSibling.data=t:this.T(P.createTextNode(t)),this._$AH=t}$(t){const{values:e,_$litType$:i}=t,o="number"==typeof i?this._$AC(t):(void 0===i.el&&(i.el=F.createElement(X(i.h,i.h[0]),this.options)),i);if(this._$AH?._$AD===o)this._$AH.p(e);else{const t=new Z(o,this),i=t.u(this.options);t.p(e),this.T(i),this._$AH=t}}_$AC(t){let e=K.get(t.strings);return void 0===e&&K.set(t.strings,e=new F(t)),e}k(t){O(this._$AH)||(this._$AH=[],this._$AR());const e=this._$AH;let i,o=0;for(const n of t)o===e.length?e.push(i=new Q(this.O(z()),this.O(z()),this,this.options)):i=e[o],i._$AI(n),o++;o<e.length&&(this._$AR(i&&i._$AB.nextSibling,o),e.length=o)}_$AR(t=this._$AA.nextSibling,e){for(this._$AP?.(!1,!0,e);t!==this._$AB;){const e=A(t).nextSibling;A(t).remove(),t=e}}setConnected(t){void 0===this._$AM&&(this._$Cv=t,this._$AP?.(t))}}class tt{get tagName(){return this.element.tagName}get _$AU(){return this._$AM._$AU}constructor(t,e,i,o,n){this.type=1,this._$AH=V,this._$AN=void 0,this.element=t,this.name=e,this._$AM=o,this.options=n,i.length>2||""!==i[0]||""!==i[1]?(this._$AH=Array(i.length-1).fill(new String),this.strings=i):this._$AH=V}_$AI(t,e=this,i,o){const n=this.strings;let s=!1;if(void 0===n)t=J(this,t,e,0),s=!H(t)||t!==this._$AH&&t!==q,s&&(this._$AH=t);else{const o=t;let r,a;for(t=n[0],r=0;r<n.length-1;r++)a=J(this,o[i+r],e,r),a===q&&(a=this._$AH[r]),s||=!H(a)||a!==this._$AH[r],a===V?t=V:t!==V&&(t+=(a??"")+n[r+1]),this._$AH[r]=a}s&&!o&&this.j(t)}j(t){t===V?this.element.removeAttribute(this.name):this.element.setAttribute(this.name,t??"")}}class et extends tt{constructor(){super(...arguments),this.type=3}j(t){this.element[this.name]=t===V?void 0:t}}class it extends tt{constructor(){super(...arguments),this.type=4}j(t){this.element.toggleAttribute(this.name,!!t&&t!==V)}}class ot extends tt{constructor(t,e,i,o,n){super(t,e,i,o,n),this.type=5}_$AI(t,e=this){if((t=J(this,t,e,0)??V)===q)return;const i=this._$AH,o=t===V&&i!==V||t.capture!==i.capture||t.once!==i.once||t.passive!==i.passive,n=t!==V&&(i===V||o);o&&this.element.removeEventListener(this.name,this,i),n&&this.element.addEventListener(this.name,this,t),this._$AH=t}handleEvent(t){"function"==typeof this._$AH?this._$AH.call(this.options?.host??this.element,t):this._$AH.handleEvent(t)}}class nt{constructor(t,e,i){this.element=t,this.type=6,this._$AN=void 0,this._$AM=e,this.options=i}get _$AU(){return this._$AM._$AU}_$AI(t){J(this,t)}}const st=y.litHtmlPolyfillSupport;st?.(F,Q),(y.litHtmlVersions??=[]).push("3.3.3");const rt=globalThis;
+/**
+ * @license
+ * Copyright 2017 Google LLC
+ * SPDX-License-Identifier: BSD-3-Clause
+ */class at extends b{constructor(){super(...arguments),this.renderOptions={host:this},this._$Do=void 0}createRenderRoot(){const t=super.createRenderRoot();return this.renderOptions.renderBefore??=t.firstChild,t}update(t){const e=this.render();this.hasUpdated||(this.renderOptions.isConnected=this.isConnected),super.update(t),this._$Do=((t,e,i)=>{const o=i?.renderBefore??e;let n=o._$litPart$;if(void 0===n){const t=i?.renderBefore??null;o._$litPart$=n=new Q(e.insertBefore(z(),t),t,void 0,i??{})}return n._$AI(t),n})(e,this.renderRoot,this.renderOptions)}connectedCallback(){super.connectedCallback(),this._$Do?.setConnected(!0)}disconnectedCallback(){super.disconnectedCallback(),this._$Do?.setConnected(!1)}render(){return q}}at._$litElement$=!0,at.finalized=!0,rt.litElementHydrateSupport?.({LitElement:at});const ct=rt.litElementPolyfillSupport;ct?.({LitElement:at}),(rt.litElementVersions??=[]).push("4.2.2");
+/**
+ * @license
+ * Copyright 2017 Google LLC
+ * SPDX-License-Identifier: BSD-3-Clause
+ */
+const lt=t=>(e,i)=>{void 0!==i?i.addInitializer(()=>{customElements.define(t,e)}):customElements.define(t,e)},dt={attribute:!0,type:String,converter:$,reflect:!1,hasChanged:w},ht=(t=dt,e,i)=>{const{kind:o,metadata:n}=i;let s=globalThis.litPropertyMetadata.get(n);if(void 0===s&&globalThis.litPropertyMetadata.set(n,s=new Map),"setter"===o&&((t=Object.create(t)).wrapped=!0),s.set(i.name,t),"accessor"===o){const{name:o}=i;return{set(i){const n=e.get.call(this);e.set.call(this,i),this.requestUpdate(o,n,t,!0,i)},init(e){return void 0!==e&&this.C(o,void 0,t,e),e}}}if("setter"===o){const{name:o}=i;return function(i){const n=this[o];e.call(this,i),this.requestUpdate(o,n,t,!0,i)}}throw Error("Unsupported decorator location: "+o)};
+/**
+ * @license
+ * Copyright 2017 Google LLC
+ * SPDX-License-Identifier: BSD-3-Clause
+ */function _t(t){return(e,i)=>"object"==typeof i?ht(t,e,i):((t,e,i)=>{const o=e.hasOwnProperty(i);return e.constructor.createProperty(i,t),o?Object.getOwnPropertyDescriptor(e,i):void 0})(t,e,i)}
+/**
+ * @license
+ * Copyright 2017 Google LLC
+ * SPDX-License-Identifier: BSD-3-Clause
+ */function pt(t){return _t({...t,state:!0,attribute:!1})}function ut(t){return Boolean(t&&t.action&&"none"!==t.action)}function gt(t){return ut(t.tap_action)||ut(t.double_tap_action)||ut(t.hold_action)}class mt{constructor(){this._states=new Map}_getOrCreateState(t){let e=this._states.get(t);return e||(e={startX:0,startY:0,held:!1,moved:!1,active:!1},this._states.set(t,e)),e}_clearHoldTimer(t){void 0!==t.holdTimer&&(window.clearTimeout(t.holdTimer),t.holdTimer=void 0)}_clearTapTimer(t){void 0!==t.tapTimer&&(window.clearTimeout(t.tapTimer),t.tapTimer=void 0)}handlePointerDown(t,e,i,o){if("mouse"===t.pointerType&&0!==t.button)return;const n=this._getOrCreateState(e);this._clearHoldTimer(n),n.pointerId=t.pointerId,n.startX=t.clientX,n.startY=t.clientY,n.held=!1,n.moved=!1,n.active=!0,n.lastPointerType=t.pointerType,ut(i.hold_action)&&(n.holdTimer=window.setTimeout(()=>{n.holdTimer=void 0,n.active&&!n.moved&&(n.held=!0,o("hold"))},500))}handlePointerMove(t,e){const i=this._states.get(e);i&&i.active&&!i.moved&&(void 0!==i.pointerId&&t.pointerId!==i.pointerId||Math.hypot(t.clientX-i.startX,t.clientY-i.startY)>10&&(i.moved=!0,this._clearHoldTimer(i)))}handlePointerUp(t,e,i,o){const n=this._states.get(e);if(n&&n.active&&(void 0===n.pointerId||t.pointerId===n.pointerId)){if(this._clearHoldTimer(n),n.active=!1,n.held||n.moved)return this._clearTapTimer(n),void(n.moved=!1);ut(i.double_tap_action)?void 0!==n.tapTimer?(this._clearTapTimer(n),o("double_tap")):n.tapTimer=window.setTimeout(()=>{n.tapTimer=void 0,ut(i.tap_action)&&o("tap")},250):(this._clearTapTimer(n),ut(i.tap_action)&&o("tap"))}}handlePointerCancel(t){const e=this._states.get(t);e&&(this._clearHoldTimer(e),this._clearTapTimer(e),e.active=!1,e.held=!1,e.moved=!1)}handleContextMenu(t,e,i){if(!ut(i.hold_action))return;const o=this._states.get(e);(o?.held||"touch"===o?.lastPointerType||"pen"===o?.lastPointerType)&&t.preventDefault()}destroy(){for(const t of this._states.values())this._clearHoldTimer(t),this._clearTapTimer(t);this._states.clear()}}const ft=["en","es","zh-Hans","de","it","fr","pt","ru","pl","nl"],kt={en:{card:{configure_ticker:"Configure a valid ticker entity",entity_not_found:"Entity not found",no_items:"No news items available"},editor:{ticker:"Ticker entity",tickers:"Ticker entities (MultiTicker)",mode:"Mode",mode_single:"Single ticker",mode_multi:"MultiTicker (rotating)",speed:"Scroll speed",direction:"Direction",direction_left:"Left",direction_right:"Right",rotate_seconds:"Rotation interval (seconds)",separator:"Separator",height:"Height (px)",font_size:"Font size (px)",font_weight:"Font weight",padding:"Horizontal padding (px)",max_length:"Max title length (0 = unlimited)",color:"Text color",background:"Background color",pause_on_hover:"Pause on hover",open_links:"Open links on click",show_title:"Show fixed title",show_source:"Show source",show_category:"Show category",show_description:"Show description",show_date:"Show date",show_time:"Show time",tap_action:"Tap action",double_tap_action:"Double tap action",hold_action:"Hold action"}},es:{card:{configure_ticker:"Configura una entidad de ticker válida",entity_not_found:"Entidad no encontrada",no_items:"Sin noticias disponibles"},editor:{ticker:"Entidad del ticker",tickers:"Entidades de ticker (MultiTicker)",mode:"Modo",mode_single:"Ticker individual",mode_multi:"MultiTicker (rotativo)",speed:"Velocidad de desplazamiento",direction:"Dirección",direction_left:"Izquierda",direction_right:"Derecha",rotate_seconds:"Intervalo de rotación (segundos)",separator:"Separador",height:"Alto (px)",font_size:"Tamaño de fuente (px)",font_weight:"Grosor de fuente",padding:"Relleno horizontal (px)",max_length:"Longitud máxima del título (0 = sin límite)",color:"Color de texto",background:"Color de fondo",pause_on_hover:"Pausar al pasar el cursor",open_links:"Abrir enlaces al hacer clic",show_title:"Mostrar título fijo",show_source:"Mostrar fuente",show_category:"Mostrar categoría",show_description:"Mostrar descripción",show_date:"Mostrar fecha",show_time:"Mostrar hora",tap_action:"Acción al tocar",double_tap_action:"Acción al doble toque",hold_action:"Acción al mantener pulsado"}},"zh-Hans":{card:{configure_ticker:"请配置有效的滚动条实体",entity_not_found:"未找到实体",no_items:"暂无可用新闻"},editor:{ticker:"滚动条实体",tickers:"滚动条实体列表 (MultiTicker)",mode:"模式",mode_single:"单个滚动条",mode_multi:"多滚动条轮播",speed:"滚动速度",direction:"方向",direction_left:"向左",direction_right:"向右",rotate_seconds:"轮播间隔（秒）",separator:"分隔符",height:"高度 (px)",font_size:"字体大小 (px)",font_weight:"字重",padding:"水平内边距 (px)",max_length:"最大标题长度（0 = 不限）",color:"文字颜色",background:"背景颜色",pause_on_hover:"悬停暂停",open_links:"点击打开链接",show_title:"显示固定标题",show_source:"显示来源",show_category:"显示分类",show_description:"显示描述",show_date:"显示日期",show_time:"显示时间",tap_action:"点击操作",double_tap_action:"双击操作",hold_action:"长按操作"}},de:{card:{configure_ticker:"Gültige Ticker-Entität konfigurieren",entity_not_found:"Entität nicht gefunden",no_items:"Keine Nachrichten verfügbar"},editor:{ticker:"Ticker-Entität",tickers:"Ticker-Entitäten (MultiTicker)",mode:"Modus",mode_single:"Einzelner Ticker",mode_multi:"MultiTicker (rotierend)",speed:"Laufgeschwindigkeit",direction:"Richtung",direction_left:"Links",direction_right:"Rechts",rotate_seconds:"Wechselintervall (Sekunden)",separator:"Trennzeichen",height:"Höhe (px)",font_size:"Schriftgröße (px)",font_weight:"Schriftstärke",padding:"Horizontaler Abstand (px)",max_length:"Max. Titellänge (0 = unbegrenzt)",color:"Textfarbe",background:"Hintergrundfarbe",pause_on_hover:"Bei Hover pausieren",open_links:"Links beim Klicken öffnen",show_title:"Festen Titel anzeigen",show_source:"Quelle anzeigen",show_category:"Kategorie anzeigen",show_description:"Beschreibung anzeigen",show_date:"Datum anzeigen",show_time:"Uhrzeit anzeigen",tap_action:"Tipp-Aktion",double_tap_action:"Doppeltipp-Aktion",hold_action:"Gedrückthalten-Aktion"}},it:{card:{configure_ticker:"Configura un’entità ticker valida",entity_not_found:"Entità non trovata",no_items:"Nessuna notizia disponibile"},editor:{ticker:"Entità ticker",tickers:"Entità ticker (MultiTicker)",mode:"Modalità",mode_single:"Ticker singolo",mode_multi:"MultiTicker (a rotazione)",speed:"Velocità di scorrimento",direction:"Direzione",direction_left:"Sinistra",direction_right:"Destra",rotate_seconds:"Intervallo rotazione (secondi)",separator:"Separatore",height:"Altezza (px)",font_size:"Dimensione testo (px)",font_weight:"Peso carattere",padding:"Spaziatura orizzontale (px)",max_length:"Lunghezza max titolo (0 = illimitata)",color:"Colore testo",background:"Colore sfondo",pause_on_hover:"Pausa al passaggio del mouse",open_links:"Apri link al clic",show_title:"Mostra titolo fisso",show_source:"Mostra fonte",show_category:"Mostra categoria",show_description:"Mostra descrizione",show_date:"Mostra data",show_time:"Mostra ora",tap_action:"Azione tocco",double_tap_action:"Azione doppio tocco",hold_action:"Azione pressione prolungata"}},fr:{card:{configure_ticker:"Configurez une entité ticker valide",entity_not_found:"Entité introuvable",no_items:"Aucune actualité disponible"},editor:{ticker:"Entité ticker",tickers:"Entités ticker (MultiTicker)",mode:"Mode",mode_single:"Ticker unique",mode_multi:"MultiTicker (rotatif)",speed:"Vitesse de défilement",direction:"Direction",direction_left:"Gauche",direction_right:"Droite",rotate_seconds:"Intervalle de rotation (secondes)",separator:"Séparateur",height:"Hauteur (px)",font_size:"Taille de police (px)",font_weight:"Graisse de police",padding:"Marge interne horizontale (px)",max_length:"Longueur max du titre (0 = illimitée)",color:"Couleur du texte",background:"Couleur de fond",pause_on_hover:"Pause au survol",open_links:"Ouvrir les liens au clic",show_title:"Afficher le titre fixe",show_source:"Afficher la source",show_category:"Afficher la catégorie",show_description:"Afficher la description",show_date:"Afficher la date",show_time:"Afficher l'heure",tap_action:"Action appui",double_tap_action:"Action double appui",hold_action:"Action appui long"}},pt:{card:{configure_ticker:"Configure uma entidade ticker válida",entity_not_found:"Entidade não encontrada",no_items:"Sem notícias disponíveis"},editor:{ticker:"Entidade do ticker",tickers:"Entidades de ticker (MultiTicker)",mode:"Modo",mode_single:"Ticker único",mode_multi:"MultiTicker (rotativo)",speed:"Velocidade de rolagem",direction:"Direção",direction_left:"Esquerda",direction_right:"Direita",rotate_seconds:"Intervalo de rotação (segundos)",separator:"Separador",height:"Altura (px)",font_size:"Tamanho da fonte (px)",font_weight:"Peso da fonte",padding:"Espaçamento horizontal (px)",max_length:"Comprimento máx. do título (0 = ilimitado)",color:"Cor do texto",background:"Cor de fundo",pause_on_hover:"Pausar ao passar o cursor",open_links:"Abrir links ao clicar",show_title:"Mostrar título fixo",show_source:"Mostrar fonte",show_category:"Mostrar categoria",show_description:"Mostrar descrição",show_date:"Mostrar data",show_time:"Mostrar hora",tap_action:"Ação de toque",double_tap_action:"Ação de toque duplo",hold_action:"Ação ao manter pressionado"}},ru:{card:{configure_ticker:"Укажите корректную сущность тикера",entity_not_found:"Сущность не найдена",no_items:"Нет доступных новостей"},editor:{ticker:"Сущность тикера",tickers:"Сущности тикера (MultiTicker)",mode:"Режим",mode_single:"Один тикер",mode_multi:"MultiTicker (по очереди)",speed:"Скорость прокрутки",direction:"Направление",direction_left:"Влево",direction_right:"Вправо",rotate_seconds:"Интервал смены (сек.)",separator:"Разделитель",height:"Высота (px)",font_size:"Размер шрифта (px)",font_weight:"Насыщенность шрифта",padding:"Горизонтальный отступ (px)",max_length:"Макс. длина заголовка (0 = без ограничений)",color:"Цвет текста",background:"Цвет фона",pause_on_hover:"Пауза при наведении",open_links:"Открывать ссылки по клику",show_title:"Показать фиксированный заголовок",show_source:"Показать источник",show_category:"Показать категорию",show_description:"Показать описание",show_date:"Показать дату",show_time:"Показать время",tap_action:"Действие нажатия",double_tap_action:"Действие двойного нажатия",hold_action:"Действие удержания"}},pl:{card:{configure_ticker:"Skonfiguruj poprawną encję paska",entity_not_found:"Nie znaleziono encji",no_items:"Brak dostępnych wiadomości"},editor:{ticker:"Encja paska",tickers:"Encje paska (MultiTicker)",mode:"Tryb",mode_single:"Pojedynczy pasek",mode_multi:"MultiTicker (rotacyjny)",speed:"Prędkość przewijania",direction:"Kierunek",direction_left:"W lewo",direction_right:"W prawo",rotate_seconds:"Interwał zmiany (sekundy)",separator:"Separator",height:"Wysokość (px)",font_size:"Rozmiar czcionki (px)",font_weight:"Grubość czcionki",padding:"Odstęp poziomy (px)",max_length:"Maks. długość tytułu (0 = bez limitu)",color:"Kolor tekstu",background:"Kolor tła",pause_on_hover:"Wstrzymaj po najechaniu",open_links:"Otwieraj linki po kliknięciu",show_title:"Pokaż stały tytuł",show_source:"Pokaż źródło",show_category:"Pokaż kategorię",show_description:"Pokaż opis",show_date:"Pokaż datę",show_time:"Pokaż godzinę",tap_action:"Akcja dotknięcia",double_tap_action:"Akcja podwójnego dotknięcia",hold_action:"Akcja przytrzymania"}},nl:{card:{configure_ticker:"Configureer een geldige ticker-entiteit",entity_not_found:"Entiteit niet gevonden",no_items:"Geen nieuwsberichten beschikbaar"},editor:{ticker:"Ticker-entiteit",tickers:"Ticker-entiteiten (MultiTicker)",mode:"Modus",mode_single:"Enkele ticker",mode_multi:"MultiTicker (roterend)",speed:"Scrollsnelheid",direction:"Richting",direction_left:"Links",direction_right:"Rechts",rotate_seconds:"Rotatie-interval (seconden)",separator:"Scheidingsteken",height:"Hoogte (px)",font_size:"Lettergrootte (px)",font_weight:"Letterdikte",padding:"Horizontale opvulling (px)",max_length:"Max. titellengte (0 = onbeperkt)",color:"Tekstkleur",background:"Achtergrondkleur",pause_on_hover:"Pauzeren bij aanwijzen",open_links:"Links openen bij klik",show_title:"Vaste titel tonen",show_source:"Bron tonen",show_category:"Categorie tonen",show_description:"Beschrijving tonen",show_date:"Datum tonen",show_time:"Tijd tonen",tap_action:"Tik-actie",double_tap_action:"Dubbeltik-actie",hold_action:"Ingedrukt houden-actie"}}};function $t(t){if(!t)return"en";const e=t.trim().replace(/_/g,"-").toLowerCase();if("zh-hans"===e||"zh-cn"===e||"zh-sg"===e||"zh"===e)return"zh-Hans";const i=ft.find(t=>t.toLowerCase()===e);if(i)return i;const o=e.split("-")[0];return ft.find(t=>t.toLowerCase()===o)??"en"}function wt(t,e){const i=$t(e),o=t.split(".");let n=kt[i];for(const t of o){if(!n||"object"!=typeof n||!(t in n)){n=void 0;break}n=n[t]}if("string"==typeof n)return n;let s=kt.en;for(const e of o){if(!s||"object"!=typeof s||!(e in s))return t;s=s[e]}return"string"==typeof s?s:t}function vt(t){const e="function"==typeof t.composedPath?t.composedPath():[];for(const t of e)if(t instanceof Element&&("A"===t.tagName||"true"===t.getAttribute("data-interactive-slot")))return!0;return!1}let bt=class extends at{constructor(){super(...arguments),this._currentIndex=0,this._lastSignature="",this._durationSec=20,this._gestures=new mt}static getConfigElement(){return document.createElement("rssticker-card-editor")}static getStubConfig(t){return{type:"custom:rssticker-card",ticker:(t?Object.keys(t.states).find(t=>t.startsWith("sensor.rssticker_")):void 0)||"",mode:"single",speed:40,direction:"left",pause_on_hover:!0,content:"title_description",show_title:!0,show_date:!1,show_time:!1,show_source:!0,show_category:!1,show_description:!1,open_links:!0,separator:"  •  ",height:40,font_size:16,font_weight:"normal",width:"100%",color:"",background:"",padding:8,max_length:0,rotate_seconds:8,tap_action:{action:"none"},double_tap_action:{action:"none"},hold_action:{action:"none"}}}setConfig(t){if(!t)throw new Error("Missing card configuration");this._config={mode:"single",speed:40,direction:"left",pause_on_hover:!0,content:"title_description",show_title:!0,show_date:!1,show_time:!1,show_source:!0,show_category:!1,show_description:!1,open_links:!0,separator:"  •  ",height:40,font_size:16,font_weight:"normal",width:"100%",color:"",background:"",padding:8,max_length:0,rotate_seconds:8,tap_action:{action:"none"},double_tap_action:{action:"none"},hold_action:{action:"none"},...t},this._currentIndex=0,this._lastSignature="",this._restartRotationTimer()}getCardSize(){return 1}getGridOptions(){return{rows:1,columns:12,min_rows:1,min_columns:3}}connectedCallback(){super.connectedCallback(),this._restartRotationTimer()}disconnectedCallback(){super.disconnectedCallback(),void 0!==this._rotationTimer&&(window.clearInterval(this._rotationTimer),this._rotationTimer=void 0),this._gestures.destroy()}_restartRotationTimer(){if(void 0!==this._rotationTimer&&(window.clearInterval(this._rotationTimer),this._rotationTimer=void 0),"multi"===this._config?.mode){const t=1e3*Math.max(2,Number(this._config.rotate_seconds)||8);this._rotationTimer=window.setInterval(()=>{const t=this._tickerRefs().length;t>0&&(this._currentIndex=(this._currentIndex+1)%t)},t)}}_getLang(){return this.hass?.locale?.language||this.hass?.language||"en"}_tickerRefs(){return this._config?Array.isArray(this._config.tickers)&&this._config.tickers.length>0?this._config.tickers:this._config.ticker?[this._config.ticker]:[]:[]}_resolveEntityId(t){if(!this.hass)return null;if(this.hass.states[t])return t;const e=String(t).toLowerCase();return Object.keys(this.hass.states).find(t=>t.startsWith("sensor.")&&t.includes("rssticker")&&String(this.hass.states[t].attributes.friendly_name||"").toLowerCase().includes(e))||null}_activeEntityId(){const t=this._tickerRefs();return 0===t.length?null:"multi"===this._config?.mode?this._resolveEntityId(t[this._currentIndex%t.length]):this._resolveEntityId(t[0])}_getActionConfig(t){return{entity:t??void 0,tap_action:this._config?.tap_action??{action:"none"},double_tap_action:this._config?.double_tap_action??{action:"none"},hold_action:this._config?.hold_action??{action:"none"}}}_dispatchAction(t,e){!function(t,e,i){t.dispatchEvent(new CustomEvent("hass-action",{bubbles:!0,composed:!0,detail:{config:e,action:i}}))}(this,this._getActionConfig(t),e)}_handlePointerDown(t,e){if(vt(t))return;const i=this._getActionConfig(e);gt(i)&&this._gestures.handlePointerDown(t,"card",i,t=>this._dispatchAction(e,t))}_handlePointerMove(t){this._gestures.handlePointerMove(t,"card")}_handlePointerUp(t,e){if(vt(t))return void this._gestures.handlePointerCancel("card");const i=this._getActionConfig(e);gt(i)&&this._gestures.handlePointerUp(t,"card",i,t=>this._dispatchAction(e,t))}_handlePointerCancel(){this._gestures.handlePointerCancel("card")}_handleContextMenu(t,e){vt(t)||this._gestures.handleContextMenu(t,"card",this._getActionConfig(e))}_handleKeyDown(t,e){if(vt(t))return;ut(this._getActionConfig(e).tap_action)&&("Enter"!==t.key&&" "!==t.key||(t.preventDefault(),this._dispatchAction(e,"tap")))}_formatItemText(t,e){const i=this._config,o=[],n="zh-Hans"===(s=$t(this._getLang()))?"zh-CN":s;var s;if(i.show_date||i.show_time){const e=t.published?new Date(t.published):null;if(e&&!Number.isNaN(e.getTime())){const t=[i.show_date?e.toLocaleDateString(n):"",i.show_time?e.toLocaleTimeString(n,{hour:"2-digit",minute:"2-digit"}):""].filter(Boolean).join(" ");t&&o.push(t)}}i.show_category&&t.category&&o.push(`[${t.category}]`);let r=t.title||"";return i.max_length&&i.max_length>0&&r.length>i.max_length&&(r=`${r.slice(0,i.max_length-1).trimEnd()}…`),o.push(r),i.show_description&&t.description||!1!==i.show_description&&"title_description"===e&&!i.content&&t.description?o.push(`— ${t.description}`):("title_content"===i.content||!i.content&&"title_content"===e)&&t.content&&o.push(`— ${t.content}`),i.show_source&&t.source&&o.push(`(${t.source})`),o.join(" ")}_renderItems(t,e,i){const o=!1!==this._config.open_links;return t.map((t,n)=>{const s=this._formatItemText(t,i),r=t.color?`color:${t.color};`:"";return W`
+        ${n>0?W`<span class="rssticker-sep">${e}</span>`:V}
+        ${o&&t.link?W`<a
+              class="rssticker-item-link"
+              data-interactive-slot="true"
+              href=${t.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              style=${r}
+              @pointerdown=${t=>t.stopPropagation()}
+              @pointerup=${t=>t.stopPropagation()}
+              @click=${t=>t.stopPropagation()}
+              >${s}</a
+            >`:W`<span style=${r}>${s}</span>`}
+      `})}render(){if(!this._config)return W``;const t=this._getLang(),e=this._tickerRefs(),i=this._activeEntityId(),o=i&&this.hass?this.hass.states[i]:null,n=gt(this._getActionConfig(i));if(0===e.length||!o)return W`
+        <ha-card class=${n?"interactive":""}>
+          <div class="rssticker-empty">
+            ${i?`${wt("card.entity_not_found",t)}: ${i}`:wt("card.configure_ticker",t)}
+          </div>
+        </ha-card>
+      `;const s=o.attributes.items||[];if(0===s.length)return W`
+        <ha-card
+          class=${n?"interactive":""}
+          tabindex=${n?"0":V}
+          role=${n?"button":V}
+          @pointerdown=${n?t=>this._handlePointerDown(t,i):V}
+          @pointermove=${n?t=>this._handlePointerMove(t):V}
+          @pointerup=${n?t=>this._handlePointerUp(t,i):V}
+          @pointercancel=${n?()=>this._handlePointerCancel():V}
+          @contextmenu=${n?t=>this._handleContextMenu(t,i):V}
+          @keydown=${n?t=>this._handleKeyDown(t,i):V}
+        >
+          <div class="rssticker-empty">${wt("card.no_items",t)}</div>
+        </ha-card>
+      `;const r=this._config,a=r.separator??"  •  ",c=o.attributes.content_mode,l=!1!==r.show_title?String(o.attributes.title||""):"",d=Math.max(5,Number(r.speed)||40),h=s.map(t=>this._formatItemText(t,c)).join(a).length,_=`${i}|${h}|${d}`;_!==this._lastSignature&&(this._lastSignature=_,this._durationSec=Math.max(5,(h||1)/(d/10)));const p=`font-size:${r.font_size??16}px;color:${r.color||"var(--primary-text-color)"};background:${r.background||"var(--secondary-background-color)"};padding:4px ${r.padding??8}px;`,u=`height:${r.height??40}px;width:${r.width||"100%"};padding:0 ${r.padding??8}px;background:${r.background||"var(--card-background-color)"};`,g=`font-size:${r.font_size??16}px;font-weight:${r.font_weight||"normal"};color:${r.color||"var(--primary-text-color)"};animation-duration:${this._durationSec}s;`;return W`
+      <ha-card
+        class=${[r.pause_on_hover?"pause-on-hover":"",n?"interactive":""].filter(Boolean).join(" ")}
+        tabindex=${n?"0":V}
+        role=${n?"button":V}
+        @pointerdown=${n?t=>this._handlePointerDown(t,i):V}
+        @pointermove=${n?t=>this._handlePointerMove(t):V}
+        @pointerup=${n?t=>this._handlePointerUp(t,i):V}
+        @pointercancel=${n?()=>this._handlePointerCancel():V}
+        @contextmenu=${n?t=>this._handleContextMenu(t,i):V}
+        @keydown=${n?t=>this._handleKeyDown(t,i):V}
+      >
+        ${l?W`<div class="rssticker-fixed-title" part="title" style=${p}>${l}</div>`:V}
+        <div class="rssticker-viewport" style=${u}>
+          <div
+            class="rssticker-track ${"right"===r.direction?"reverse":""}"
+            style=${g}
+          >
+            <span class="rssticker-content">${this._renderItems(s,a,c)}</span>
+            <span class="rssticker-content" aria-hidden="true">${this._renderItems(s,a,c)}</span>
           </div>
         </div>
-        <div class="rssticker-empty" style="display:none;"></div>
       </ha-card>
-    `;
-    this._root = root;
-    this._hasRenderedShell = true;
-  }
-
-  _applyStaticStyles() {
-    const cfg = this._config;
-    const card = this._root.querySelector(".rssticker-card");
-    const titleEl = this._root.querySelector(".rssticker-fixed-title");
-    const viewport = this._root.querySelector(".rssticker-viewport");
-    const track = this._root.querySelector(".rssticker-track");
-
-    card.classList.toggle("pause-on-hover", !!cfg.pause_on_hover);
-
-    titleEl.style.fontSize = `${cfg.font_size}px`;
-    titleEl.style.fontWeight = "bold";
-    titleEl.style.color = cfg.color || "var(--primary-text-color)";
-    titleEl.style.background = cfg.background || "var(--secondary-background-color)";
-    titleEl.style.padding = `4px ${cfg.padding}px`;
-
-    viewport.style.height = `${cfg.height}px`;
-    viewport.style.width = cfg.width;
-    viewport.style.padding = `0 ${cfg.padding}px`;
-    viewport.style.background = cfg.background || "var(--card-background-color)";
-    viewport.style.overflow = "hidden";
-    viewport.style.position = "relative";
-    viewport.style.display = "flex";
-    viewport.style.alignItems = "center";
-
-    track.classList.toggle("reverse", cfg.direction === "right");
-    track.style.fontSize = `${cfg.font_size}px`;
-    track.style.fontWeight = cfg.font_weight;
-    track.style.color = cfg.color || "var(--primary-text-color)";
-  }
-
-  _tickerRefs() {
-    const cfg = this._config;
-    if (cfg.tickers && cfg.tickers.length) return cfg.tickers;
-    if (cfg.ticker) return [cfg.ticker];
-    return [];
-  }
-
-  _resolveEntityId(idOrName) {
-    if (!this._hass) return null;
-    if (this._hass.states[idOrName]) return idOrName;
-    const needle = String(idOrName).toLowerCase();
-    const match = Object.keys(this._hass.states).find(
-      (eid) =>
-        eid.startsWith("sensor.") &&
-        eid.includes("rssticker") &&
-        (this._hass.states[eid].attributes.friendly_name || "")
-          .toLowerCase()
-          .includes(needle)
-    );
-    return match || null;
-  }
-
-  _activeEntityId() {
-    const refs = this._tickerRefs();
-    if (!refs.length) return null;
-    if (this._config.mode === "multi") {
-      return this._resolveEntityId(refs[this._currentIndex % refs.length]);
+    `}};bt.styles=r`
+    :host {
+      display: block;
     }
-    return this._resolveEntityId(refs[0]);
-  }
-
-  _formatItemText(item, contentMode) {
-    const cfg = this._config;
-    const parts = [];
-    const lang = (this._hass && this._hass.locale && this._hass.locale.language) || "es";
-
-    if (cfg.show_date || cfg.show_time) {
-      const d = item.published ? new Date(item.published) : null;
-      if (d && !isNaN(d)) {
-        const dateStr = cfg.show_date ? d.toLocaleDateString(lang) : "";
-        const timeStr = cfg.show_time
-          ? d.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" })
-          : "";
-        const stamp = [dateStr, timeStr].filter(Boolean).join(" ");
-        if (stamp) parts.push(stamp);
+    ha-card {
+      overflow: hidden;
+    }
+    ha-card.interactive {
+      cursor: pointer;
+    }
+    ha-card.interactive:focus-visible {
+      outline: 2px solid var(--primary-color, #03a9f4);
+      outline-offset: -2px;
+    }
+    .rssticker-empty {
+      display: block;
+      padding: 12px;
+      color: var(--secondary-text-color);
+      font-style: italic;
+    }
+    .rssticker-fixed-title {
+      white-space: nowrap;
+      font-weight: bold;
+    }
+    .rssticker-viewport {
+      box-sizing: border-box;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .rssticker-track {
+      display: inline-flex;
+      white-space: nowrap;
+      gap: 3em;
+      animation-name: rssticker-scroll;
+      animation-timing-function: linear;
+      animation-iteration-count: infinite;
+    }
+    .rssticker-track.reverse {
+      animation-direction: reverse;
+    }
+    .pause-on-hover:hover .rssticker-track {
+      animation-play-state: paused;
+    }
+    .rssticker-item-link {
+      color: inherit;
+      text-decoration: none;
+    }
+    .rssticker-item-link:hover {
+      text-decoration: underline;
+    }
+    .rssticker-sep {
+      opacity: 0.7;
+    }
+    @keyframes rssticker-scroll {
+      from {
+        transform: translateX(0);
+      }
+      to {
+        transform: translateX(-50%);
       }
     }
-
-    if (cfg.show_category && item.category) {
-      parts.push(`[${item.category}]`);
+  `,t([_t({attribute:!1})],bt.prototype,"hass",void 0),t([pt()],bt.prototype,"_config",void 0),t([pt()],bt.prototype,"_currentIndex",void 0),bt=t([lt("rssticker-card")],bt);let yt=class extends at{constructor(){super(...arguments),this._computeLabel=t=>t.label||t.name}setConfig(t){this._config={...t}}_getLang(){return this.hass?.locale?.language||this.hass?.language||"en"}_t(t){return wt(t,this._getLang())}_getSchema(){const t="multi"===this._config?.mode?"multi":"single",e=[{name:"mode",label:this._t("editor.mode"),selector:{select:{mode:"dropdown",options:[{value:"single",label:this._t("editor.mode_single")},{value:"multi",label:this._t("editor.mode_multi")}]}}}];return"multi"===t?e.push({name:"tickers",label:this._t("editor.tickers"),selector:{entity:{domain:"sensor",multiple:!0}}},{name:"rotate_seconds",label:this._t("editor.rotate_seconds"),selector:{number:{min:2,max:300,mode:"box"}}}):e.push({name:"ticker",label:this._t("editor.ticker"),selector:{entity:{domain:"sensor"}}}),e.push({name:"speed",label:this._t("editor.speed"),selector:{number:{min:5,max:200,mode:"box"}}},{name:"direction",label:this._t("editor.direction"),selector:{select:{mode:"dropdown",options:[{value:"left",label:this._t("editor.direction_left")},{value:"right",label:this._t("editor.direction_right")}]}}},{name:"separator",label:this._t("editor.separator"),selector:{text:{}}},{name:"height",label:this._t("editor.height"),selector:{number:{min:20,max:200,mode:"box"}}},{name:"font_size",label:this._t("editor.font_size"),selector:{number:{min:10,max:48,mode:"box"}}},{name:"font_weight",label:this._t("editor.font_weight"),selector:{text:{}}},{name:"padding",label:this._t("editor.padding"),selector:{number:{min:0,max:48,mode:"box"}}},{name:"max_length",label:this._t("editor.max_length"),selector:{number:{min:0,max:500,mode:"box"}}},{name:"color",label:this._t("editor.color"),selector:{text:{}}},{name:"background",label:this._t("editor.background"),selector:{text:{}}},{name:"pause_on_hover",label:this._t("editor.pause_on_hover"),selector:{boolean:{}}},{name:"open_links",label:this._t("editor.open_links"),selector:{boolean:{}}},{name:"show_title",label:this._t("editor.show_title"),selector:{boolean:{}}},{name:"show_source",label:this._t("editor.show_source"),selector:{boolean:{}}},{name:"show_category",label:this._t("editor.show_category"),selector:{boolean:{}}},{name:"show_description",label:this._t("editor.show_description"),selector:{boolean:{}}},{name:"show_date",label:this._t("editor.show_date"),selector:{boolean:{}}},{name:"show_time",label:this._t("editor.show_time"),selector:{boolean:{}}},{name:"tap_action",label:this._t("editor.tap_action"),selector:{ui_action:{default_action:"none"}}},{name:"double_tap_action",label:this._t("editor.double_tap_action"),selector:{ui_action:{default_action:"none"}}},{name:"hold_action",label:this._t("editor.hold_action"),selector:{ui_action:{default_action:"none"}}}),e}_valueChanged(t){if(t.stopPropagation(),!this._config||!t.detail?.value)return;const e={...this._config,...t.detail.value,type:this._config.type||"custom:rssticker-card"};this._config=e,this.dispatchEvent(new CustomEvent("config-changed",{bubbles:!0,composed:!0,detail:{config:e}}))}render(){if(!this.hass||!this._config)return W``;const t={mode:"single",speed:40,direction:"left",separator:"  •  ",height:40,font_size:16,font_weight:"normal",padding:8,max_length:0,rotate_seconds:8,pause_on_hover:!0,open_links:!0,show_title:!0,show_source:!0,show_category:!1,show_description:!1,show_date:!1,show_time:!1,tap_action:{action:"none"},double_tap_action:{action:"none"},hold_action:{action:"none"},...this._config};return W`
+      <ha-form
+        .hass=${this.hass}
+        .data=${t}
+        .schema=${this._getSchema()}
+        .computeLabel=${this._computeLabel}
+        @value-changed=${this._valueChanged}
+      ></ha-form>
+    `}};yt.styles=r`
+    ha-form {
+      display: block;
     }
-
-    let title = item.title || "";
-    if (cfg.max_length && title.length > cfg.max_length) {
-      title = title.slice(0, cfg.max_length - 1).trimEnd() + "…";
-    }
-    parts.push(title);
-
-    if (cfg.show_description && item.description) {
-      parts.push(`— ${item.description}`);
-    } else if (cfg.show_description !== false && contentMode === "title_description" && !cfg.content && item.description) {
-      parts.push(`— ${item.description}`);
-    } else if ((cfg.content === "title_content" || (!cfg.content && contentMode === "title_content")) && item.content) {
-      parts.push(`— ${item.content}`);
-    }
-
-    if (cfg.show_source && item.source) {
-      parts.push(`(${item.source})`);
-    }
-
-    return parts.join(" ");
-  }
-
-  _buildItemsFragment(items, sep, contentMode) {
-    const cfg = this._config;
-    const frag = document.createDocumentFragment();
-    items.forEach((item, idx) => {
-      if (idx > 0) {
-        const sepSpan = document.createElement("span");
-        sepSpan.className = "rssticker-sep";
-        sepSpan.textContent = sep;
-        frag.appendChild(sepSpan);
-      }
-
-      const text = this._formatItemText(item, contentMode);
-      let el;
-      if (cfg.open_links !== false && item.link) {
-        el = document.createElement("a");
-        el.className = "rssticker-item-link";
-        el.href = item.link;
-        el.target = "_blank";
-        el.rel = "noopener noreferrer";
-      } else {
-        el = document.createElement("span");
-      }
-      if (item.color) {
-        el.style.color = item.color;
-      }
-      el.textContent = text;
-      frag.appendChild(el);
-    });
-    return frag;
-  }
-
-  _update(force) {
-    if (!this._hass || !this._config || !this._root) return;
-
-    const emptyEl = this._root.querySelector(".rssticker-empty");
-    const titleEl = this._root.querySelector(".rssticker-fixed-title");
-    const viewport = this._root.querySelector(".rssticker-viewport");
-    const track = this._root.querySelector(".rssticker-track");
-    const contentSpans = this._root.querySelectorAll(".rssticker-content");
-
-    const entityId = this._activeEntityId();
-    const stateObj = entityId ? this._hass.states[entityId] : null;
-
-    if (!stateObj) {
-      viewport.style.display = "none";
-      titleEl.style.display = "none";
-      emptyEl.style.display = "block";
-      emptyEl.textContent = entityId
-        ? `Entidad no encontrada: ${entityId}`
-        : "Configurá un ticker válido";
-      return;
-    }
-
-    const items = stateObj.attributes.items || [];
-    if (!items.length) {
-      viewport.style.display = "none";
-      titleEl.style.display = "none";
-      emptyEl.style.display = "block";
-      emptyEl.textContent = "Sin noticias disponibles";
-      return;
-    }
-
-    emptyEl.style.display = "none";
-    viewport.style.display = "flex";
-
-    const title = this._config.show_title !== false ? stateObj.attributes.title : "";
-    if (title) {
-      titleEl.style.display = "block";
-      titleEl.textContent = title;
-    } else {
-      titleEl.style.display = "none";
-    }
-
-    const sep = this._config.separator ?? "  •  ";
-    const contentMode = stateObj.attributes.content_mode;
-    const plainText = items.map((i) => this._formatItemText(i, contentMode)).join(sep);
-    const signature = `${entityId}|${plainText}|${items.map((i) => `${i.color || ""}:${i.link || ""}`).join(",")}`;
-
-    if (signature !== this._lastRenderedSignature || force) {
-      this._lastRenderedSignature = signature;
-      contentSpans.forEach((span) => {
-        span.replaceChildren(this._buildItemsFragment(items, sep, contentMode));
-      });
-
-      const duration = Math.max(5, (plainText.length || 1) / (this._config.speed / 10));
-      track.style.animationDuration = `${duration}s`;
-      // Reinicia la animación para evitar saltos al cambiar de contenido
-      track.style.animationName = "none";
-      // eslint-disable-next-line no-unused-expressions
-      track.offsetHeight;
-      track.style.animationName = "rssticker-scroll";
-    }
-  }
-}
-
-if (!customElements.get("rssticker-card")) {
-  customElements.define("rssticker-card", RssTickerCard);
-}
-
-window.customCards = window.customCards || [];
-if (!window.customCards.some((c) => c.type === "rssticker-card")) {
-  window.customCards.push({
-    type: "rssticker-card",
-    name: "RSS Ticker Card",
-    description:
-      "Muestra un ticker de noticias alimentado por la integración RSS Ticker (modo individual o MultiTicker).",
-    preview: false,
-  });
-}
+  `,t([_t({attribute:!1})],yt.prototype,"hass",void 0),t([pt()],yt.prototype,"_config",void 0),yt=t([lt("rssticker-card-editor")],yt),window.customCards=window.customCards||[],window.customCards.some(t=>"rssticker-card"===t.type)||window.customCards.push({type:"rssticker-card",name:"RSS Ticker Card",description:"Displays a scrolling news ticker fed by the RSS Ticker integration (single or MultiTicker mode).",preview:!1});

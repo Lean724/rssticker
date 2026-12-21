@@ -1,7 +1,7 @@
 # RSS Ticker para Home Assistant
 
 [![HACS Validation](https://github.com/Lean724/rssticker/actions/workflows/validate.yml/badge.svg)](https://github.com/Lean724/rssticker/actions/workflows/validate.yml)
-[![Lint & Test](https://github.com/Lean724/rssticker/actions/workflows/lint.yml/badge.svg)](https://github.com/Lean724/rssticker/actions/workflows/lint.yml)
+[![Tests and lint](https://github.com/Lean724/rssticker/actions/workflows/tests.yml/badge.svg)](https://github.com/Lean724/rssticker/actions/workflows/tests.yml)
 [![GitHub release](https://img.shields.io/github/v/release/Lean724/rssticker)](https://github.com/Lean724/rssticker/releases)
 
 Integración de **Home Assistant RSS feeds** para mostrar uno o más *News Tickers* alimentados por fuentes **RSS 2.0, Atom o RDF**, junto con una **Lovelace RSS ticker card** personalizada para dashboards. No depende de Docker, Node.js ni servicios externos: toda la lógica corre dentro de Home Assistant.
